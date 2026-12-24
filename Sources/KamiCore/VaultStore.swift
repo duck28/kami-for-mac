@@ -363,7 +363,7 @@ public final class VaultStore: WorkspaceStore {
         return FileManager.default.fileExists(atPath: url.appendingPathComponent(".obsidian").path, isDirectory: &dir) && dir.boolValue
     }
     public static var home: URL { FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Kami/Vaults") }
-    static func real(_ p: String) -> String? { realpath(p, nil).map { defer { free($0) }; return String(cString: $0) } }
+    static func real(_ p: String) -> String? { realpath(p, nil).map { c in defer { free(c) }; return String(cString: c) } }
 
     private let base: String
 
