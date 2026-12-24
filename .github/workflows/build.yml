@@ -23,7 +23,7 @@ jobs:
       - name: Build Kami.app and Kami.dmg
         run: ./build.sh
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Kami-mac
           path: build/Kami.dmg
