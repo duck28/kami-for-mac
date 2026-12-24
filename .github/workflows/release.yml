@@ -1,0 +1,58 @@
+# Builds Kami for Mac when a version tag (v1.0.0) is pushed, attests the disk image
+# (build provenance), and creates a draft GitHub release to review and publish.
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions: {}
+
+jobs:
+  release:
+    runs-on: macos-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check tag matches app version
+        id: version
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)"
+          if [ "$tag" != "$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match CFBundleShortVersionString $version in Resources/Info.plist"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Unit tests
+        run: swift test
+
+      - name: Build Kami.app and Kami.dmg
+        run: |
+          xcrun --show-sdk-version
+          ./build.sh
+
+      - name: Name the disk image
+        run: mv build/Kami.dmg "build/Kami-${{ steps.version.outputs.version }}-mac.dmg"
+
+      - name: Generate artifact attestation
+        uses: actions/attest@v4
+        with:
+          subject-path: build/Kami-${{ steps.version.outputs.version }}-mac.dmg
+
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            --title "Kami for Mac ${{ steps.version.outputs.version }}" \
+            --draft \
+            --verify-tag \
+            --generate-notes \
+            "build/Kami-${{ steps.version.outputs.version }}-mac.dmg"
